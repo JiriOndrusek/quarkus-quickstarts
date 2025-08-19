@@ -1,61 +1,73 @@
 package org.acme.spring.data.jpa;
 
+import java.security.Principal;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Optional;
 
+import io.agroal.api.AgroalDataSource;
+import io.agroal.api.configuration.supplier.AgroalDataSourceConfigurationSupplier;
+import io.agroal.api.security.NamePrincipal;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+@ApplicationScoped
 @Path("/fruits")
 public class FruitResource {
 
-    private final FruitRepository fruitRepository;
+    @ConfigProperty(name = "oracle_url")
+    String url;
 
-    public FruitResource(FruitRepository fruitRepository) {
-        this.fruitRepository = fruitRepository;
+    @ConfigProperty(name = "oracle_username")
+    String username;
+
+    @ConfigProperty(name = "oracle_password")
+    String password;
+
+
+    public AgroalDataSource produceDataSource() throws Exception {
+        AgroalDataSourceConfigurationSupplier config = new AgroalDataSourceConfigurationSupplier()
+                .connectionPoolConfiguration(cp -> cp
+                        .connectionFactoryConfiguration(cf -> cf
+                                .jdbcUrl(url)
+                                .principal(new NamePrincipal(username))
+                                .credential(password)
+                                .connectionProviderClassName("oracle.jdbc.driver.OracleDriver")
+                        )
+                        .maxSize(10)
+                        .minSize(1)
+                        .initialSize(1)
+                );
+
+        return AgroalDataSource.from(config);
     }
+
 
     @GET
     @Produces("application/json")
-    public Iterable<Fruit> findAll() {
-        return fruitRepository.findAll();
-    }
+    public String findAll() throws Exception {
 
-    @DELETE
-    @Path("{id}")
-    public void delete(long id) {
-        fruitRepository.deleteById(id);
-    }
+        try (AgroalDataSource dataSource = produceDataSource()) {
+            try (Connection conn = dataSource.getConnection();
+                 Statement stmt = conn.createStatement();
+                 ResultSet rs = stmt.executeQuery("SELECT banner FROM v$version WHERE banner LIKE 'Oracle Database%'")) {
 
-    @POST
-    @Path("/name/{name}/color/{color}")
-    @Produces("application/json")
-    public Fruit create(String name, String color) {
-        return fruitRepository.save(new Fruit(name, color));
-    }
-
-    @PUT
-    @Path("/id/{id}/color/{color}")
-    @Produces("application/json")
-    public Fruit changeColor(Long id, String color) {
-        Optional<Fruit> optional = fruitRepository.findById(id);
-        if (optional.isPresent()) {
-            Fruit fruit = optional.get();
-            fruit.setColor(color);
-            return fruitRepository.save(fruit);
+                while (rs.next()) {
+                    return  rs.getString(1);
+                }
+            }
         }
 
-        throw new IllegalArgumentException("No Fruit with id " + id + " exists");
+
+        return null;
     }
 
-    @GET
-    @Path("/color/{color}")
-    @Produces("application/json")
-    public List<Fruit> findByColor(String color) {
-        return fruitRepository.findByColor(color);
-    }
 }

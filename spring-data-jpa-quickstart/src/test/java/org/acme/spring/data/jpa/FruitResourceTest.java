@@ -23,9 +23,7 @@ class FruitResourceTest {
                 .then()
                 .statusCode(200)
                 .body(
-                        containsString("Cherry"),
-                        containsString("Apple"),
-                        containsString("Banana"));
+                        containsString("Oracle Database"));
 
     }
 

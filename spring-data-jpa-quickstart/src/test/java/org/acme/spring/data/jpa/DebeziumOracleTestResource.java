@@ -46,11 +46,7 @@ public class DebeziumOracleTestResource implements QuarkusTestResourceLifecycleM
         return new OracleContainer(imageName)
                 .withUsername(DB_USERNAME)
                 .withPassword(DB_PASSWORD)
-                .withDatabaseName("oracle")
-                .withCopyFileToContainer(
-                        MountableFile.forClasspathResource("initOraclePermissions.sql"),
-                        "/docker-entrypoint-initdb.d/init.sql")
-                .withInitScript("initOracle.sql");
+                .withDatabaseName("oracle");
 //                        .withLogConsumer(new Slf4jLogConsumer(LOG));
     }
 
@@ -67,11 +63,11 @@ public class DebeziumOracleTestResource implements QuarkusTestResourceLifecycleM
                     "oracle_host", container.getHost(),
                     "oracle_port", container.getMappedPort(getPort()) + "",
 //                    type.getPropertyOffsetFileName(), storeFile.toString(),
-                    "quarkus.datasource.jdbc.url", getJdbcUrl()));
+                    "oracle_url", getJdbcUrl()));
 
             if (getUsername() != null) {
-                map.put("quarkus.datasource.username", getUsername());
-                map.put("quarkus.datasource.password", getPassword());
+                map.put("oracle_username", getUsername());
+                map.put("oracle_password", getPassword());
             }
 
             return map;
